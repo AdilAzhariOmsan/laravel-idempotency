@@ -256,7 +256,7 @@ All three exceptions are self-rendering, so no custom exception handler registra
 
 # Jobs
 
-Idempotency isn't only an HTTP concern. Laravel's own `ShouldBeUnique`/`WithoutOverlapping` prevent *concurrent duplicate dispatch*, but they don't protect against a job's side effects running twice after a retry-following-partial-success, an at-least-once queue redelivery, or two separate dispatches of the same logical action (e.g. a webhook retried by its sender).
+Laravel's `ShouldBeUnique` controls duplicate dispatch, and `WithoutOverlapping` controls concurrent processing. A saved completion record lets this package skip a duplicate after the original job finishes.
 
 `JobIdempotencyMiddleware` uses a stable key, a lock, and a persisted completion record to skip duplicate jobs. Jobs that release themselves for retry or mark themselves failed do not create completion records.
 
@@ -273,11 +273,12 @@ final class ChargeCustomer implements ShouldQueue
 {
     public function __construct(
         private readonly Order $order,
+        private readonly string $idempotencyKey,
     ) {}
 
     public function middleware(): array
     {
-        return [new JobIdempotencyMiddleware(key: $this->order->id)];
+        return [new JobIdempotencyMiddleware(key: $this->idempotencyKey)];
     }
 
     public function handle(): void
@@ -294,20 +295,21 @@ If the same key is later reused for a job with a different payload, a `JobIdempo
 
 ## Connecting an HTTP Request to the Job It Dispatches
 
-`IdempotencyContext` lets a job adopt the idempotency key of the HTTP request that triggered it, so one key protects both layers.
+`IdempotencyContext::jobKey($operation)` derives a stable queue key from the request's resolved scope, client key, and operation name. Different operations and authenticated scopes get different keys. For tenant-local user IDs, configure a resolver that includes tenant identity. The helper returns `null` when no scoped request is active.
 
 ```php
 use AdilAzhari\LaravelIdempotency\Support\IdempotencyContext;
 
-public function middleware(): array
-{
-    return [new JobIdempotencyMiddleware(
-        key: IdempotencyContext::current() ?? $this->order->id
-    )];
-}
+// Inside the controller, after auth and idempotency middleware run.
+$key = IdempotencyContext::jobKey('capture-payment')
+    ?? "tenant:{$tenantId}:order:{$orderId}:capture-payment";
+
+ChargeCustomer::dispatch($order, $key);
 ```
 
-`IdempotencyContext::current()` returns the key from the current HTTP request when one was processed by `IdempotencyMiddleware`, or `null` outside of a request — falling back to your own key is always recommended.
+Store the key in the job constructor and pass it to `JobIdempotencyMiddleware` from the job's `middleware()` method. Derive it before dispatch so it survives serialization and is available to an asynchronous worker. Use a stable operation name for each job, including a stable item identifier if one request dispatches multiple jobs for the same operation. The derived key is 64 characters, so the configured job key limit must allow at least 64 characters.
+
+`IdempotencyContext::current()` still returns the raw client key. Queue keys share a namespace, so avoid using an unqualified client key directly for work from multiple tenants or users.
 
 ---
 

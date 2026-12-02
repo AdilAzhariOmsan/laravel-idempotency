@@ -56,11 +56,12 @@ final readonly class IdempotencyManager
 
         $idempotencyKey = new IdempotencyKey($key, $this->maxKeyLength);
 
-        $this->context->set($idempotencyKey->value);
+        $scope = $this->scope?->resolve($request);
+        $this->context->set($idempotencyKey->value, $scope);
 
         $fingerprint = $this->fingerprinter->fingerprint($request);
 
-        $storageKey = $this->storageKey($request, $idempotencyKey);
+        $storageKey = $this->storageKey($scope, $idempotencyKey);
 
         if (! $this->lock->acquire($storageKey)) {
             throw IdempotencyLockConflictException::forKey($idempotencyKey->value);
@@ -145,10 +146,8 @@ final readonly class IdempotencyManager
      * always fit the store's key column however long the client's key is. Unscoped keys
      * are stored as-is, exactly as before scoping existed.
      */
-    private function storageKey(Request $request, IdempotencyKey $key): string
+    private function storageKey(?string $scope, IdempotencyKey $key): string
     {
-        $scope = $this->scope?->resolve($request);
-
         if ($scope === null || $scope === '') {
             return $key->value;
         }

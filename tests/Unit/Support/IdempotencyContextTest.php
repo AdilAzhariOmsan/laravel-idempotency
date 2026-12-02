@@ -22,3 +22,21 @@ it('resolves the current key through the container via the static accessor', fun
 
     expect(IdempotencyContext::current())->toBe('payment-456');
 });
+
+it('derives stable job keys for each scoped request and operation', function (): void {
+    $context = app(IdempotencyContext::class);
+    $context->set('checkout', 'tenant:1');
+    $capture = IdempotencyContext::jobKey('capture');
+
+    expect($capture)->toBeString()->toHaveLength(64)
+        ->and(IdempotencyContext::jobKey('capture'))->toBe($capture)
+        ->and(IdempotencyContext::jobKey('email'))->not->toBe($capture);
+
+    $context->set('checkout', 'tenant:2');
+    expect(IdempotencyContext::jobKey('capture'))->not->toBe($capture)
+        ->and(IdempotencyContext::jobKey(''))->toBeNull();
+
+    $context->set('checkout');
+    expect(IdempotencyContext::current())->toBe('checkout')
+        ->and(IdempotencyContext::jobKey('capture'))->toBeNull();
+});
