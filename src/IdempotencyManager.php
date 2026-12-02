@@ -18,6 +18,7 @@ use DateInterval;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 final readonly class IdempotencyManager
 {
@@ -42,7 +43,8 @@ final readonly class IdempotencyManager
      */
     public function handle(
         Request $request,
-        Closure $next
+        Closure $next,
+        bool $requireScope = false,
     ): Response {
         $key = $request->header($this->header);
 
@@ -57,6 +59,11 @@ final readonly class IdempotencyManager
         $idempotencyKey = new IdempotencyKey($key, $this->maxKeyLength);
 
         $scope = $this->scope?->resolve($request);
+
+        if ($requireScope && ($scope === null || $scope === '')) {
+            throw new AccessDeniedHttpException('An idempotency scope is required for this request.');
+        }
+
         $this->context->set($idempotencyKey->value, $scope);
 
         $fingerprint = $this->fingerprinter->fingerprint($request);
