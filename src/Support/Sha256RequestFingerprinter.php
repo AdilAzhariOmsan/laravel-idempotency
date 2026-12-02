@@ -10,19 +10,24 @@ use JsonException;
 
 final readonly class Sha256RequestFingerprinter implements RequestFingerprinter
 {
+    public function __construct(private bool $includeRawBody = false) {}
+
     /**
      * @throws JsonException
      */
     public function fingerprint(Request $request): string
     {
-        return hash(
-            'sha256',
-            json_encode([
-                'method' => $request->method(),
-                'uri' => $request->path(),
-                'query' => $request->query(),
-                'body' => $request->all(),
-            ], JSON_THROW_ON_ERROR)
-        );
+        $input = [
+            'method' => $request->method(),
+            'uri' => $request->path(),
+            'query' => $request->query(),
+            'body' => $request->all(),
+        ];
+
+        if ($this->includeRawBody) {
+            $input['raw_body_sha256'] = hash('sha256', $request->getContent());
+        }
+
+        return hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
     }
 }

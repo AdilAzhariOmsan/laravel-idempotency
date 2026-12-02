@@ -24,6 +24,8 @@ final class IdempotentTestJob implements ShouldQueue
      */
     public static array $handled = [];
 
+    public static bool $releaseNext = false;
+
     public function __construct(
         public int $amount,
         public ?string $key = null,
@@ -44,6 +46,13 @@ final class IdempotentTestJob implements ShouldQueue
 
     public function handle(): void
     {
+        if (self::$releaseNext) {
+            self::$releaseNext = false;
+            $this->release();
+
+            return;
+        }
+
         self::$handled[] = $this->amount;
     }
 }
