@@ -6,6 +6,7 @@ namespace AdilAzhari\LaravelIdempotency\Queue\Middleware;
 
 use AdilAzhari\LaravelIdempotency\JobIdempotencyManager;
 use Closure;
+use Illuminate\Contracts\Queue\Job;
 
 final readonly class JobIdempotencyMiddleware
 {
@@ -21,6 +22,12 @@ final readonly class JobIdempotencyMiddleware
             $job,
             $this->key,
             $next,
+            static function () use ($job): bool {
+                $queuedJob = $job->job ?? null;
+
+                return ! $queuedJob instanceof Job
+                    || (! $queuedJob->isReleased() && ! $queuedJob->hasFailed());
+            },
         );
     }
 }

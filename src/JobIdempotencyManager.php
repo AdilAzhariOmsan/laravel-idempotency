@@ -27,11 +27,13 @@ final readonly class JobIdempotencyManager
 
     /**
      * @param  Closure(object): void  $next
+     * @param  (Closure(): bool)|null  $completed
      */
     public function handle(
         object $job,
         string $key,
-        Closure $next
+        Closure $next,
+        ?Closure $completed = null,
     ): void {
         $idempotencyKey = new IdempotencyKey($key, $this->maxKeyLength);
 
@@ -67,6 +69,10 @@ final readonly class JobIdempotencyManager
             }
 
             $next($job);
+
+            if ($completed !== null && ! $completed()) {
+                return;
+            }
 
             $createdAt = new DateTimeImmutable;
 

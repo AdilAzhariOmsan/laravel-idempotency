@@ -8,6 +8,18 @@ use Illuminate\Support\Facades\Bus;
 
 beforeEach(function (): void {
     IdempotentTestJob::$handled = [];
+    IdempotentTestJob::$releaseNext = false;
+});
+
+it('allows a released job to run again before recording completion', function (): void {
+    IdempotentTestJob::$releaseNext = true;
+
+    Bus::dispatchSync(new IdempotentTestJob(amount: 100, key: 'released-order'));
+    expect(IdempotentTestJob::$handled)->toBe([]);
+
+    Bus::dispatchSync(new IdempotentTestJob(amount: 100, key: 'released-order'));
+    Bus::dispatchSync(new IdempotentTestJob(amount: 100, key: 'released-order'));
+    expect(IdempotentTestJob::$handled)->toBe([100]);
 });
 
 it('only executes a job once for repeated dispatches with the same key and payload', function (): void {

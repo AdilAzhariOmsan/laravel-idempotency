@@ -105,6 +105,12 @@ final readonly class IdempotencyManager
                 $response->headers->set($this->replayHeader, 'false');
             }
 
+            $body = $response->getContent();
+
+            if ($body === false) {
+                return $response;
+            }
+
             $createdAt = new DateTimeImmutable;
 
             $record = new IdempotencyRecord(
@@ -112,7 +118,7 @@ final readonly class IdempotencyManager
                 fingerprint: $fingerprint,
                 status: $response->getStatusCode(),
                 headers: $response->headers->all(),
-                body: $response->getContent() ?: '',
+                body: $body,
                 createdAt: $createdAt,
                 expiresAt: $createdAt->add(
                     DateInterval::createFromDateString($this->expiration.' seconds')

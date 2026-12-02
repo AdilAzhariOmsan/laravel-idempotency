@@ -19,6 +19,8 @@ return [
 
     'driver' => env('IDEMPOTENCY_STORE', 'cache'),
 
+    'fingerprint_raw_body' => false,
+
     /*
     |--------------------------------------------------------------------------
     | Storage Drivers

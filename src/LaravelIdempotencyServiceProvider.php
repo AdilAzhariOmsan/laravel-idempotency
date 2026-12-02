@@ -48,7 +48,9 @@ final class LaravelIdempotencyServiceProvider extends ServiceProvider
 
         $this->app->bind(
             RequestFingerprinter::class,
-            Sha256RequestFingerprinter::class,
+            static fn (Container $app): Sha256RequestFingerprinter => new Sha256RequestFingerprinter(
+                includeRawBody: $app->make(ConfigRepository::class)->get('idempotency.fingerprint_raw_body') === true,
+            ),
         );
 
         $this->app->singleton(

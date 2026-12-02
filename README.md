@@ -34,7 +34,7 @@ Laravel Idempotency provides a reusable, framework-native solution built around 
 
 # Laravel Idempotency
 
-Laravel Idempotency provides a framework-native solution for ensuring that identical HTTP requests are executed exactly once.
+Laravel Idempotency replays identical HTTP requests and skips duplicate queued jobs after their completion records have been saved.
 
 Using an **Idempotency-Key**, the package stores the original HTTP response and automatically replays it for subsequent identical requests, eliminating accidental duplicate operations caused by retries or network failures.
 
@@ -258,7 +258,13 @@ All three exceptions are self-rendering, so no custom exception handler registra
 
 Idempotency isn't only an HTTP concern. Laravel's own `ShouldBeUnique`/`WithoutOverlapping` prevent *concurrent duplicate dispatch*, but they don't protect against a job's side effects running twice after a retry-following-partial-success, an at-least-once queue redelivery, or two separate dispatches of the same logical action (e.g. a webhook retried by its sender).
 
-`JobIdempotencyMiddleware` protects a job's side effects the same way `IdempotencyMiddleware` protects HTTP responses: a stable key, atomic locking, and a persisted record so a duplicate execution is skipped rather than re-run.
+`JobIdempotencyMiddleware` uses a stable key, a lock, and a persisted completion record to skip duplicate jobs. Jobs that release themselves for retry or mark themselves failed do not create completion records.
+
+The handler and completion record are separate writes. If the handler commits a side effect and then throws, the worker stops, or storing the record fails, a retry can repeat the side effect. Use an application-level guarantee such as a unique database constraint, a transactional outbox, or a downstream idempotency key for operations that must survive that window.
+
+HTTP replay supports buffered responses. Streamed responses and file downloads are returned without creating a replay record. Use buffered responses on routes where a retry must avoid repeating a side effect.
+
+For raw webhooks or other endpoints that use the exact request bytes, set `fingerprint_raw_body` to `true` in `config/idempotency.php`. This adds a digest of the raw body to the usual parsed-input fingerprint. Enable it before accepting traffic or after existing idempotency records expire, since older fingerprints will conflict. Use a custom fingerprinter for uploaded files that Laravel exposes separately from the raw body.
 
 ```php
 use AdilAzhari\LaravelIdempotency\Queue\Middleware\JobIdempotencyMiddleware;

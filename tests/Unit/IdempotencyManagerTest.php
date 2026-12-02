@@ -12,6 +12,39 @@ use AdilAzhari\LaravelIdempotency\Tests\Fakes\InMemoryIdempotencyStore;
 use AdilAzhari\LaravelIdempotency\ValueObjects\IdempotencyRecord;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+it('preserves a zero response body on replay', function (): void {
+    $manager = new IdempotencyManager(
+        new InMemoryIdempotencyStore,
+        new Sha256RequestFingerprinter,
+        new InMemoryIdempotencyLock,
+    );
+
+    $manager->handle(idempotencyRequest('zero'), fn (): Response => new Response('0'));
+    $replay = $manager->handle(idempotencyRequest('zero'), fn (): Response => new Response('unexpected'));
+
+    expect($replay->getContent())->toBe('0');
+});
+
+it('can fingerprint raw request bytes without changing the default fingerprint', function (): void {
+    $first = Request::create('/webhooks', 'POST', server: ['CONTENT_TYPE' => 'text/plain'], content: 'first');
+    $second = Request::create('/webhooks', 'POST', server: ['CONTENT_TYPE' => 'text/plain'], content: 'second');
+    $default = new Sha256RequestFingerprinter;
+    $raw = new Sha256RequestFingerprinter(includeRawBody: true);
+
+    expect($default->fingerprint($first))->toBe($default->fingerprint($second))
+        ->and($raw->fingerprint($first))->not->toBe($raw->fingerprint($second));
+});
+
+it('returns streamed responses without saving an empty replay', function (): void {
+    $store = new InMemoryIdempotencyStore;
+    $manager = new IdempotencyManager($store, new Sha256RequestFingerprinter, new InMemoryIdempotencyLock);
+    $stream = new StreamedResponse;
+
+    expect($manager->handle(idempotencyRequest('stream'), fn (): Response => $stream))->toBe($stream)
+        ->and($store->find('stream'))->toBeNull();
+});
 
 it('throws exception when same key is used with different request', function (): void {
 

@@ -1,6 +1,6 @@
 {
     "name": "adilazhari/laravel-idempotency",
-    "description": "Run Laravel HTTP requests and queued jobs once, however often they are retried: per-user idempotency keys, fingerprinting, response replay, and locking.",
+    "description": "Deduplicate completed Laravel requests and queued jobs with scoped keys, fingerprinting, response replay, and locks.",
     "homepage": "https://github.com/AdilAzhariOmsan/laravel-idempotency",
     "keywords": [
         "laravel",
