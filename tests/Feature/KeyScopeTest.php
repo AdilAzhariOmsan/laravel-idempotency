@@ -78,6 +78,22 @@ it('rejects an unsupported scope value', function (): void {
         ->toThrow(InvalidArgumentException::class, 'Unsupported idempotency scope [tenant]');
 });
 
+it('rejects a keyed request with no scope on an opt-in route before the handler runs', function (): void {
+    Route::post('/scoped-payments', function (): ResponseFactory|Response {
+        $this->charges++;
+
+        return response('created', 201);
+    })->middleware('idempotency:required');
+
+    $headers = ['Idempotency-Key' => 'checkout'];
+    $this->postJson('/scoped-payments', [], $headers)->assertForbidden();
+    expect($this->charges)->toBe(0);
+
+    $this->actingAs(new GenericUser(['id' => 1]))->postJson('/scoped-payments', [], $headers)->assertCreated();
+    $this->postJson('/scoped-payments', [], $headers)->assertCreated()->assertHeader('Idempotency-Replayed', 'true');
+    expect($this->charges)->toBe(1);
+});
+
 final class TenantHeaderScope implements IdempotencyScopeResolver
 {
     public function resolve(Request $request): ?string

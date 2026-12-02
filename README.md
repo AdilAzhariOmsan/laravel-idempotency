@@ -1,91 +1,28 @@
-<p align="center">
-    <img src="assets/banner.svg" alt="Laravel Idempotency">
-</p>
-
-<p align="center">
-    <img src="assets/logo.svg" width="120" alt="Laravel Idempotency Logo">
-</p>
-
-<h1 align="center">Laravel Idempotency</h1>
-
-<p align="center">
-    Framework-native HTTP idempotency for Laravel applications.
-</p>
-
-<p align="center">
-
-[![Tests](https://github.com/AdilAzhariOmsan/laravel-idempotency/actions/workflows/tests.yml/badge.svg)](https://github.com/AdilAzhariOmsan/laravel-idempotency/actions/workflows/tests.yml)
-
-![PHP](https://img.shields.io/badge/PHP-8.5+-777BB4)
-
-![Laravel](https://img.shields.io/badge/Laravel-13.x-FF2D20)
-
-![License](https://img.shields.io/github/license/AdilAzhariOmsan/laravel-idempotency)
-
-</p>
-
----
-
-# Why Another Idempotency Package?
-
-Laravel applications commonly implement idempotency in an ad-hoc manner, often coupling request replay, persistence, and locking into application code.
-
-Laravel Idempotency provides a reusable, framework-native solution built around explicit contracts and interchangeable components, allowing storage, fingerprinting, and locking strategies to evolve independently.
+![Laravel Idempotency for APIs and queued jobs](assets/banner.svg)
 
 # Laravel Idempotency
 
-Laravel Idempotency replays identical HTTP requests and skips duplicate queued jobs after their completion records have been saved.
+Replay stored HTTP responses, skip completed duplicate jobs, and derive scoped job keys before dispatch in Laravel 13.
 
-Using an **Idempotency-Key**, the package stores the original HTTP response and automatically replays it for subsequent identical requests, eliminating accidental duplicate operations caused by retries or network failures.
+[![Tests](https://github.com/AdilAzhariOmsan/laravel-idempotency/actions/workflows/tests.yml/badge.svg)](https://github.com/AdilAzhariOmsan/laravel-idempotency/actions/workflows/tests.yml)
+[![Packagist](https://img.shields.io/packagist/v/adilazhari/laravel-idempotency)](https://packagist.org/packages/adilazhari/laravel-idempotency)
+[![License](https://img.shields.io/github/license/AdilAzhariOmsan/laravel-idempotency)](LICENSE.md)
 
-It is particularly useful for:
+A client retries checkout after a timeout. The API can replay its stored response, and payment and receipt jobs can each use a distinct key derived from the original request. Completion records expire, and application-level safeguards still matter when a side effect and its completion record are separate writes.
 
-- Payment processing
-- Subscription management
-- Order creation
-- Inventory updates
-- Account changes
-- External API integrations
-- Webhook processing
-
----
-
-# Why Idempotency?
-
-Distributed systems are unreliable.
-
-Clients retry requests.
-
-Browsers retry requests.
-
-Mobile applications automatically retry after network interruptions.
-
-Load balancers and reverse proxies may resend requests.
-
-Without idempotency, a single retry can unintentionally create duplicate:
-
-- Payments
-- Orders
-- Invoices
-- Subscriptions
-- Shipments
-- Customer accounts
-
-Laravel Idempotency guarantees that the same logical operation executes only once while returning the original response for every identical retry.
-
----
+See the [latest stable release](https://github.com/AdilAzhariOmsan/laravel-idempotency/releases/latest) for published features.
 
 # Features
 
 - HTTP idempotency middleware
-- Job idempotency middleware, protecting queued job side effects from retries and redelivery
+- Job idempotency middleware that skips duplicates with a saved completion record
 - HTTP-to-job idempotency key propagation via `IdempotencyContext`
 - Atomic request locking
 - Automatic response replay
 - SHA-256 request fingerprinting
 - Configurable response expiration
 - Configurable HTTP method scope (skips safe methods like `GET` by default)
-- Per-user key scoping, so one client's response is never replayed to another
+- Per-user scoping by default, with an opt-in required scope for sensitive routes
 - `Idempotency-Replayed` response header on every protected response
 - Idempotency key length validation
 - Multiple storage drivers
@@ -97,17 +34,15 @@ Laravel Idempotency guarantees that the same logical operation executes only onc
 - Custom fingerprint strategies
 - Custom storage implementations
 - Laravel-native dependency injection
-- Fully tested
-- Production-ready
 
 ---
 
 # Requirements
 
 - PHP 8.5+
-- Laravel 13+
+- Laravel 13
 
-For production deployments, use a shared storage backend such as Redis or the Database driver.
+For multi-worker deployments, use shared record storage and a shared atomic-lock store.
 
 ---
 
@@ -407,6 +342,15 @@ Laravel Idempotency is built around a small set of contracts, allowing individua
 ## Key Scoping
 
 Idempotency keys are chosen by clients, so two clients can send the same key. By default each key is stored in the authenticated user's namespace, so one user's stored response is never replayed to another. Unauthenticated requests stay unscoped.
+
+Use `idempotency:required` after authentication and tenant resolution on routes where a keyed request must have a scope:
+
+```php
+Route::post('/checkout', CheckoutController::class)
+    ->middleware(['auth', 'idempotency:required']);
+```
+
+A request with an idempotency key and no resolved scope receives HTTP 403 before the controller runs. Requests without a key still pass through, so use separate validation if the route requires an `Idempotency-Key` header.
 
 ```php
 // config/idempotency.php

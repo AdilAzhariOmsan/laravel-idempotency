@@ -26,6 +26,7 @@ it('resolves the current key through the container via the static accessor', fun
 it('derives stable job keys for each scoped request and operation', function (): void {
     $context = app(IdempotencyContext::class);
     $context->set('checkout', 'tenant:1');
+
     $capture = IdempotencyContext::jobKey('capture');
 
     expect($capture)->toBeString()->toHaveLength(64)

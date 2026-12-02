@@ -32,6 +32,27 @@ it('passes the authenticated request scope into the derived job key', function (
         ->not->toBe($first->getContent());
 });
 
+it('replays checkout and deduplicates two job operations independently for each user', function (): void {
+    Route::post('/checkout-demo', function (): ResponseFactory|Response {
+        foreach (['capture-payment' => 100, 'send-receipt' => 200] as $operation => $amount) {
+            $key = IdempotencyContext::jobKey($operation)
+                ?? throw new LogicException('The checkout job must have a scoped key.');
+
+            Bus::dispatchSync(new IdempotentTestJob(amount: $amount, key: $key));
+            Bus::dispatchSync(new IdempotentTestJob(amount: $amount, key: $key));
+        }
+
+        return response('created', 201);
+    })->middleware('idempotency:required');
+
+    $headers = ['Idempotency-Key' => 'checkout'];
+    $this->actingAs(new GenericUser(['id' => 1]))->postJson('/checkout-demo', [], $headers)->assertCreated();
+    $this->postJson('/checkout-demo', [], $headers)->assertHeader('Idempotency-Replayed', 'true');
+    $this->actingAs(new GenericUser(['id' => 2]))->postJson('/checkout-demo', [], $headers)->assertCreated();
+
+    expect(IdempotentTestJob::$handled)->toBe([100, 200, 100, 200]);
+});
+
 it('makes the HTTP idempotency key readable via IdempotencyContext::current() inside the request', function (): void {
     Route::post('/context-payments', function (): ResponseFactory|Response {
         expect(IdempotencyContext::current())->toBe('payment-context-1');
