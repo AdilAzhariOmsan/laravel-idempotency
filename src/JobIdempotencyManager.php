@@ -70,7 +70,7 @@ final readonly class JobIdempotencyManager
 
             $next($job);
 
-            if ($completed !== null && ! $completed()) {
+            if ($completed instanceof Closure && ! $completed()) {
                 return;
             }
 

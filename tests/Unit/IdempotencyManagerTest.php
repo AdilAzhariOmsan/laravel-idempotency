@@ -22,6 +22,7 @@ it('preserves a zero response body on replay', function (): void {
     );
 
     $manager->handle(idempotencyRequest('zero'), fn (): Response => new Response('0'));
+
     $replay = $manager->handle(idempotencyRequest('zero'), fn (): Response => new Response('unexpected'));
 
     expect($replay->getContent())->toBe('0');
