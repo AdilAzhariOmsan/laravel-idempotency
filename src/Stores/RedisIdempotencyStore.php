@@ -35,7 +35,7 @@ final readonly class RedisIdempotencyStore implements IdempotencyStore
          *     key: string,
          *     fingerprint: string,
          *     status: int,
-         *     headers: array<string, list<string|null>>,
+         *     headers: array<array-key, list<string|null>>,
          *     body: string,
          *     created_at: string,
          *     expires_at: string

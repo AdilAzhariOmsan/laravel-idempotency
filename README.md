@@ -339,6 +339,21 @@ The lock duration should comfortably exceed the execution time of your protected
 
 Laravel Idempotency is built around a small set of contracts, allowing individual components to be replaced without modifying the package.
 
+## Upgrading from v1.1.0
+
+Existing routes using `idempotency` keep their current scope behavior and
+storage keys as long as the configured scope resolver returns the same value.
+To require a scope, opt in per route with `idempotency:required` after
+authentication and tenant resolution. If you publish configuration into your
+app, merge new defaults into your existing config and rebuild your config
+cache. Keep raw-body fingerprinting disabled until older records expire if
+you want existing requests to remain replayable during the upgrade.
+
+Switching scope identities or adopting a new queue key derived with
+`IdempotencyContext::jobKey()` creates a new key namespace. Coordinate the
+switch with retries already in flight, since those old records will only be
+found using their original keys.
+
 ## Key Scoping
 
 Idempotency keys are chosen by clients, so two clients can send the same key. By default each key is stored in the authenticated user's namespace, so one user's stored response is never replayed to another. Unauthenticated requests stay unscoped.
@@ -369,7 +384,10 @@ final class TenantScopeResolver implements IdempotencyScopeResolver
 {
     public function resolve(Request $request): ?string
     {
-        return $request->header('X-Tenant-Id');
+        // Populated by middleware after resolving and authorizing the tenant.
+        $tenantId = $request->attributes->get('verified_tenant_id');
+
+        return is_string($tenantId) && $tenantId !== '' ? 'tenant:'.$tenantId : null;
     }
 }
 ```

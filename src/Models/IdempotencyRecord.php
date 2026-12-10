@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $key
  * @property string $fingerprint
  * @property int $status
- * @property array<string, list<string|null>> $headers
+ * @property array<array-key, list<string|null>> $headers
  * @property string $body
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $expires_at

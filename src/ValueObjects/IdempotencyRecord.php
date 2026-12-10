@@ -12,7 +12,7 @@ use DateTimeImmutable;
  *     key: string,
  *     fingerprint: string,
  *     status: int,
- *     headers: array<string, list<string|null>>,
+ *     headers: array<array-key, list<string|null>>,
  *     body: string,
  *     created_at: string,
  *     expires_at: string
@@ -21,17 +21,14 @@ use DateTimeImmutable;
 final readonly class IdempotencyRecord
 {
     /**
-     * @param  array<string, list<string|null>>  $headers
+     * @param  array<array-key, list<string|null>>  $headers
      */
     public function __construct(
         public string $key,
         public string $fingerprint,
         public int $status,
-        //        /**
-        //         * @var array<string, array<int, string|null>>
-        //         */
         /**
-         * @var array<string, list<string|null>>
+         * @var array<array-key, list<string|null>>
          */
         public array $headers,
         public string $body,
@@ -49,7 +46,7 @@ final readonly class IdempotencyRecord
      *     key: string,
      *     fingerprint: string,
      *     status: int,
-     *     headers: array<string, list<string|null>>,
+     *     headers: array<array-key, list<string|null>>,
      *     body: string,
      *     created_at: string,
      *     expires_at: string

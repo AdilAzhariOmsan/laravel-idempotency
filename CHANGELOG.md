@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in `idempotency:required` middleware for keyed requests that need a resolved scope.
+- Operation-specific queue keys derived from a scoped HTTP request.
+- Opt-in raw-body fingerprinting for endpoints such as webhooks.
+
+### Fixed
+
+- Preserve zero-valued response bodies on replay and skip storing streamed responses.
+- Skip job completion records when a job releases itself for retry or marks itself failed.
+- Align stored response header types with Symfony's response headers.
+
 ## [1.1.0] - 2026-11-08
 
 ### Added
